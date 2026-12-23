@@ -15,7 +15,7 @@ import (
 //
 // 契约由 routes.go 里一行 Stateless 支撑，丢掉它编译和其他单测都不会报错。
 func TestMCPStatelessSinglePost(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), ""))
+	router := setupRoutes(newTestAppServer(t, ""))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -58,7 +58,7 @@ func TestMCPStatelessSinglePost(t *testing.T) {
 // 三个工具的注册各是 registerTools 里一段独立代码，漏掉任何一个编译都不会报错，
 // 只有真正调用时才会发现工具不存在。
 func TestNotificationToolsRegistered(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), ""))
+	router := setupRoutes(newTestAppServer(t, ""))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -96,7 +96,7 @@ func TestNotificationToolsRegistered(t *testing.T) {
 // 读路由表而不是发请求：这些 handler 会真的起浏览器访问小红书，
 // 单测里不能碰。
 func TestNotificationRoutesRegistered(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), ""))
+	router := setupRoutes(newTestAppServer(t, ""))
 
 	registered := make(map[string]bool)
 	for _, r := range router.Routes() {
@@ -116,7 +116,7 @@ func TestNotificationRoutesRegistered(t *testing.T) {
 }
 
 func TestProtectedRoutesRequireBearerToken(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), "secret-token"))
+	router := setupRoutes(newTestAppServer(t, "secret-token"))
 
 	tests := []struct {
 		name       string
@@ -144,7 +144,7 @@ func TestProtectedRoutesRequireBearerToken(t *testing.T) {
 }
 
 func TestMCPAcceptsConfiguredBearerToken(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), "secret-token"))
+	router := setupRoutes(newTestAppServer(t, "secret-token"))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/mcp",
 		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
@@ -158,7 +158,7 @@ func TestMCPAcceptsConfiguredBearerToken(t *testing.T) {
 }
 
 func TestMCPRequestBoundaries(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), ""))
+	router := setupRoutes(newTestAppServer(t, ""))
 	tests := []struct {
 		name        string
 		origin      string
@@ -193,7 +193,7 @@ func TestMCPRequestBoundaries(t *testing.T) {
 }
 
 func TestMCPRejectsNullJSONKey(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService(), ""))
+	router := setupRoutes(newTestAppServer(t, ""))
 	// 尾随 NUL 的键不能覆盖真实 method 并触发另一个工具。
 	request := httptest.NewRequest(http.MethodPost, "/mcp",
 		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"not-a-method","method\u0000":"tools/list"}`))

@@ -82,3 +82,41 @@ func TestAuthMiddlewareRejectsInvalidCredentials(t *testing.T) {
 		})
 	}
 }
+
+func TestCrossOriginMiddleware(t *testing.T) {
+	tests := []struct {
+		name       string
+		token      string
+		method     string
+		origin     string
+		fetchSite  string
+		wantStatus int
+	}{
+		{name: "命令行客户端", method: http.MethodPost, wantStatus: http.StatusNoContent},
+		{name: "同源页面", method: http.MethodPost, origin: "http://localhost:18060", fetchSite: "same-origin", wantStatus: http.StatusNoContent},
+		{name: "跨站写入", method: http.MethodPost, origin: "https://untrusted.example", fetchSite: "cross-site", wantStatus: http.StatusForbidden},
+		{name: "跨站读取", method: http.MethodGet, origin: "https://untrusted.example", fetchSite: "cross-site", wantStatus: http.StatusForbidden},
+		{name: "仅有 Origin 的跨站读取", method: http.MethodGet, origin: "https://untrusted.example", wantStatus: http.StatusForbidden},
+		{name: "启用鉴权后允许跨域", token: "secret", method: http.MethodPost, origin: "https://untrusted.example", fetchSite: "cross-site", wantStatus: http.StatusNoContent},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router := gin.New()
+			router.Use(crossOriginMiddleware(tt.token))
+			router.Any("/data", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+			request := httptest.NewRequest(tt.method, "http://localhost:18060/data", nil)
+			if tt.origin != "" {
+				request.Header.Set("Origin", tt.origin)
+			}
+			if tt.fetchSite != "" {
+				request.Header.Set("Sec-Fetch-Site", tt.fetchSite)
+			}
+			recorder := httptest.NewRecorder()
+
+			router.ServeHTTP(recorder, request)
+
+			assert.Equal(t, tt.wantStatus, recorder.Code)
+		})
+	}
+}

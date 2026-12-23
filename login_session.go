@@ -11,7 +11,16 @@ type loginSessions struct {
 	mu     sync.Mutex
 	seq    uint64
 	cancel func()
+	// succeeded 当前会话是否已扫码成功并存好 cookies
+	succeeded bool
 }
+
+// 扫码会话状态。
+const (
+	loginWaiting = "waiting"
+	loginSuccess = "success"
+	loginEnded   = "ended" // 没有会话，或会话已超时
+)
 
 // start 结束上一个待扫码会话（如果有），登记新的，返回本次会话的序号。
 // 序号用于 finish 判断自己是不是仍然是当前会话。
@@ -21,6 +30,7 @@ func (l *loginSessions) start(cancel func()) uint64 {
 	l.seq++
 	seq := l.seq
 	l.cancel = cancel
+	l.succeeded = false
 	l.mu.Unlock()
 
 	// 放到锁外调用：取消动作会触发对方 goroutine 的收尾，避免相互等待
@@ -38,5 +48,30 @@ func (l *loginSessions) finish(seq uint64) {
 
 	if l.seq == seq {
 		l.cancel = nil
+	}
+}
+
+// succeed 标记会话扫码成功；已被新会话取代时忽略。
+func (l *loginSessions) succeed(seq uint64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if l.seq == seq {
+		l.succeeded = true
+	}
+}
+
+// status 返回当前扫码会话状态，只读内存，供前端高频轮询。
+func (l *loginSessions) status() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	switch {
+	case l.succeeded:
+		return loginSuccess
+	case l.cancel != nil:
+		return loginWaiting
+	default:
+		return loginEnded
 	}
 }

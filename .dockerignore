@@ -14,3 +14,10 @@ docker
 .DS_Store
 
 cookies.json
+feishu_config.json
+studio_data
+xhs_notes_export*.xlsx
+web/node_modules
+
+# 本机密钥
+.secret/

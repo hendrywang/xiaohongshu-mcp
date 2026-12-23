@@ -77,3 +77,23 @@ func TestLoginSessions(t *testing.T) {
 		assert.Len(t, seen, n, "序号必须唯一，否则 finish 会误清别人的登记")
 	})
 }
+
+func TestLoginSessionsStatus(t *testing.T) {
+	var sessions loginSessions
+	assert.Equal(t, loginEnded, sessions.status())
+
+	first := sessions.start(func() {})
+	assert.Equal(t, loginWaiting, sessions.status())
+
+	second := sessions.start(func() {})
+	sessions.succeed(first)
+	assert.Equal(t, loginWaiting, sessions.status(), "被取代的会话不应影响当前状态")
+
+	sessions.succeed(second)
+	sessions.finish(second)
+	assert.Equal(t, loginSuccess, sessions.status())
+
+	third := sessions.start(func() {})
+	sessions.finish(third)
+	assert.Equal(t, loginEnded, sessions.status(), "超时后应提示重新获取")
+}

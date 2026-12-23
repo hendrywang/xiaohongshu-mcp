@@ -75,11 +75,17 @@ func browserCacheDir() (string, error) {
 }
 
 // EnsureBrowser 确保本地存在内置浏览器二进制，返回其路径。
-// 已缓存则直接返回；否则下载 → 校验 SHA256 → 解压。当前平台无预编译二进制时返回 error。
+// 优先使用随程序分发的浏览器，其次是缓存；都没有时下载 → 校验 SHA256 → 解压。当前平台无预编译二进制时返回 error。
 func EnsureBrowser() (string, error) {
 	asset, binName, ok := platformAsset()
 	if !ok {
-		return "", fmt.Errorf("当前平台 %s/%s 无预编译浏览器，暂不支持", runtime.GOOS, runtime.GOARCH)
+		return "", fmt.Errorf("当前平台 %s/%s 无内置浏览器，请先安装 Google Chrome", runtime.GOOS, runtime.GOARCH)
+	}
+
+	if dir := packagedBrowserDir(); dir != "" {
+		if bin := findBinary(dir, binName); bin != "" {
+			return bin, nil
+		}
 	}
 
 	cacheDir, err := browserCacheDir()
@@ -110,7 +116,7 @@ func EnsureBrowser() (string, error) {
 	}
 	if dlErr != nil {
 		return "", fmt.Errorf("下载内置浏览器失败: %w\n"+
-			"  本项目只用内置浏览器，缺它不继续。请检查网络后重试；\n"+
+			"  请检查网络后重试，或安装 Google Chrome；\n"+
 			"  离线环境可手动下载 %s，解压到 %s 后重启。", dlErr, browserURL(asset), cacheDir)
 	}
 	defer os.Remove(archivePath)

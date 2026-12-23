@@ -68,6 +68,13 @@ func (s *AppServer) getLoginQrcodeHandler(c *gin.Context) {
 	respondSuccess(c, result, "获取登录二维码成功")
 }
 
+// getLoginSessionHandler 返回扫码会话状态，不启动浏览器。
+func (s *AppServer) getLoginSessionHandler(c *gin.Context) {
+	respondSuccess(c, map[string]string{
+		"status": s.xiaohongshuService.logins.status(),
+	}, "获取扫码状态成功")
+}
+
 // deleteCookiesHandler 删除 cookies，重置登录状态
 func (s *AppServer) deleteCookiesHandler(c *gin.Context) {
 	err := s.xiaohongshuService.DeleteCookies(c.Request.Context())
@@ -410,4 +417,66 @@ func (s *AppServer) likeNotificationHandler(c *gin.Context) {
 	}
 
 	respondSuccess(c, map[string]any{"data": result}, "操作成功")
+}
+
+// getCreatorStatsHandler 获取创作者中心账号数据看板
+func (s *AppServer) getCreatorStatsHandler(c *gin.Context) {
+	days := 7
+	if raw := c.Query("days"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			days = n
+		}
+	}
+
+	result, err := s.xiaohongshuService.GetCreatorStats(c.Request.Context(), days)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, "GET_CREATOR_STATS_FAILED",
+			"获取创作者数据看板失败", err.Error())
+		return
+	}
+
+	respondSuccess(c, result, "获取创作者数据看板成功")
+}
+
+// getNoteStatsHandler 获取单篇笔记的数据详情
+func (s *AppServer) getNoteStatsHandler(c *gin.Context) {
+	noteID := c.Query("note_id")
+	if noteID == "" {
+		respondError(c, http.StatusBadRequest, "MISSING_NOTE_ID", "缺少 note_id 参数", nil)
+		return
+	}
+
+	result, err := s.xiaohongshuService.GetNoteStats(c.Request.Context(), noteID)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, "GET_NOTE_STATS_FAILED",
+			"获取笔记数据详情失败", err.Error())
+		return
+	}
+
+	respondSuccess(c, result, "获取笔记数据详情成功")
+}
+
+const updatePath = "/api/v1/update"
+
+// getUpdateHandler 返回自动更新状态
+func (s *AppServer) getUpdateHandler(c *gin.Context) {
+	respondSuccess(c, s.updater.Status(), "获取更新状态成功")
+}
+
+// checkUpdateHandler 立即检查新版本
+func (s *AppServer) checkUpdateHandler(c *gin.Context) {
+	if err := s.updater.Check(c.Request.Context()); err != nil {
+		respondError(c, http.StatusBadGateway, "CHECK_UPDATE_FAILED", "检查更新失败："+err.Error(), nil)
+		return
+	}
+	respondSuccess(c, s.updater.Status(), "检查更新完成")
+}
+
+// applyUpdateHandler 开始下载并安装新版本
+func (s *AppServer) applyUpdateHandler(c *gin.Context) {
+	if err := s.updater.Apply(); err != nil {
+		respondError(c, http.StatusConflict, "UPDATE_UNAVAILABLE", err.Error(), nil)
+		return
+	}
+	respondSuccess(c, s.updater.Status(), "已开始更新")
 }

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/sirupsen/logrus"
-	"github.com/xpzouying/headless_browser"
 	"github.com/xpzouying/xiaohongshu-mcp/cookies"
 )
 
@@ -47,55 +46,22 @@ func maskProxyCredentials(proxyURL string) string {
 	return strings.Replace(proxyURL, u.User.String()+"@", cred+"@", 1)
 }
 
-func NewBrowser(headless bool, options ...Option) *headless_browser.Browser {
+func NewBrowser(headless bool, options ...Option) *Browser {
 	cfg := &browserConfig{}
 	for _, opt := range options {
 		opt(cfg)
 	}
 
-	// 只用内置浏览器，没有别的来源。二进制必须显式传给 go-rod，
-	// 否则 rod 会自行下载一个默认 Chromium：它不是内置浏览器，也不认识下面
-	// 这些 flag（未知 flag 被静默忽略，日志照样打印 "fingerprint enabled"），
-	// 属于无声降级。宁可不启动，也不启动一个不对的浏览器。
-	binPath, err := EnsureBrowser()
+	// 二进制必须显式传给 go-rod，否则 rod 会自行下载一个默认 Chromium，
+	// 它不认识内置浏览器的指纹参数，属于无声降级。
+	bin, err := Resolve()
 	if err != nil {
-		panic(fmt.Sprintf("内置浏览器不可用，拒绝启动: %v", err))
+		panic(fmt.Sprintf("浏览器不可用，拒绝启动: %v", err))
 	}
 
-	opts := []headless_browser.Option{
-		headless_browser.WithHeadless(headless),
-		// 用内置浏览器的默认配置，不强制 UA。
-		headless_browser.WithFingerprint(""), // 空 = 按运行 OS 自动：Linux→windows，mac→macos
-		headless_browser.WithStealthJS(false),
-		headless_browser.WithLanguage("zh-CN"), // 面向小红书
-		// 品牌报 Chrome。
-		// 注：hardware-concurrency 不设，交给 seed 派生。
-		headless_browser.WithExtraFlags(map[string]string{"fingerprint-brand": "Chrome"}),
-	}
-	opts = append(opts, headless_browser.WithChromeBinPath(binPath))
-
-	// 代理（由调用方经 Option 传入，env 读取放在入口层）。
-	if cfg.proxy != "" {
-		opts = append(opts, headless_browser.WithProxy(cfg.proxy))
-		logrus.Infof("Using proxy: %s", maskProxyCredentials(cfg.proxy))
-	}
-
-	// 固定指纹 seed（由调用方经 Option 传入，env 读取放在入口层）。
-	if cfg.fingerprintSeed > 0 {
-		opts = append(opts, headless_browser.WithFingerprintSeed(cfg.fingerprintSeed))
-		logrus.Infof("fingerprint seed pinned: %d", cfg.fingerprintSeed)
-	}
-
-	// 加载 cookies
-	cookiePath := cookies.GetCookiesFilePath()
-	cookieLoader := cookies.NewLoadCookie(cookiePath)
-
-	if data, err := cookieLoader.LoadCookies(); err == nil {
-		opts = append(opts, headless_browser.WithCookies(string(data)))
-		logrus.Debugf("loaded cookies from filesuccessfully")
-	} else {
+	data, err := cookies.NewLoadCookie(cookies.GetCookiesFilePath()).LoadCookies()
+	if err != nil {
 		logrus.Warnf("failed to load cookies: %v", err)
 	}
-
-	return headless_browser.New(opts...)
+	return launch(bin, headless, cfg, data)
 }

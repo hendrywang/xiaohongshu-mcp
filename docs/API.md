@@ -23,6 +23,8 @@ curl http://localhost:18060/api/v1/login/status \
 
 Token 缺失或无效时，接口返回 HTTP `401 Unauthorized`。命令行参数可能被进程列表看到，部署环境优先使用 `AUTH_TOKEN`。
 
+未启用鉴权时，`/api/v1` 会拒绝来自其他网站的浏览器请求（403 `CROSS_ORIGIN_FORBIDDEN`）；需要跨域调用时请启用鉴权。
+
 ## 通用响应格式
 
 所有 API 响应都使用统一的 JSON 格式：
@@ -52,6 +54,19 @@ Token 缺失或无效时，接口返回 HTTP `401 Unauthorized`。命令行参�
 | GET | `/health` | 健康检查 |
 | GET | `/api/v1/login/status` | 检查登录状态 |
 | GET | `/api/v1/login/qrcode` | 获取登录二维码 |
+| GET | `/api/v1/login/session` | 获取扫码状态（`waiting` / `success` / `ended`），不启动浏览器 |
+| GET | `/api/v1/customers` | 用户列表及汇总（按微信号归并批量采集的结果） |
+| GET | `/api/v1/customers/:id` | 用户详情：小红书账号、笔记、批次 |
+| POST | `/api/v1/customers/:id` | 修改微信号或备注，请求体 `{"wechat": "...", "remark": "..."}`，均可省略 |
+| POST | `/api/v1/customers/:id/merge` | 合并到另一个用户，请求体 `{"target_id": 1}` |
+| DELETE | `/api/v1/customers/:id` | 删除用户及只有该用户提交过的笔记数据 |
+| POST | `/api/v1/tracking/settings` | 设置默认跟踪期数，请求体 `{"track_periods": 5}` |
+| POST | `/api/v1/customers/:id/tracking` | 设置用户的跟踪期数，请求体 `{"periods": 8}`，`null` 为默认，`0` 为长期 |
+| POST | `/api/v1/notes/:feed_id/tracking` | 从现在起再跟踪若干期 `{"periods": 5}`，或停止 `{"stop": true}` |
+| GET | `/api/v1/refresh` | 每周刷新的下次时间与最近一轮进度 |
+| POST | `/api/v1/refresh/:action` | 控制刷新：`start` 立即刷新全部、`pause` 暂停、`resume` 继续并重试失败项 |
+| GET | `/api/v1/reports/weekly` | 周报数据，`?week=2026-12-24` 指定周四，默认最近一周 |
+| GET | `/api/v1/reports/weekly/download` | 下载周报 Excel，参数同上 |
 | DELETE | `/api/v1/login/cookies` | 删除 Cookies（重置登录） |
 | POST | `/api/v1/publish` | 发布图文内容 |
 | POST | `/api/v1/publish_video` | 发布视频内容 |

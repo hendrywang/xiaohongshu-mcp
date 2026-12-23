@@ -61,6 +61,8 @@
 
 ## 2. 安全软件拦截 `leakless.exe`
 
+当前代码在 Windows 上已不再使用 `leakless.exe`，以下说明仅适用于仍附带它的旧版本。
+
 `leakless.exe` 是浏览器依赖用来在程序退出后清理 Chrome 进程的辅助程序。如果安全软件提示已拦截或隔离它，请保持防护开启，并保留隔离记录。
 
 请先确认登录工具来自 [GitHub Releases](https://github.com/xpzouying/xiaohongshu-mcp/releases)。如果最新版仍被拦截，请在 [#935](https://github.com/xpzouying/xiaohongshu-mcp/issues/935) 补充工具版本、Windows 版本、安全软件名称、检测名称和报错文字。请勿上传隔离文件、Cookie 或二维码。

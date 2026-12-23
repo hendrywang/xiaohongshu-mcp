@@ -20,8 +20,9 @@ func setupRoutes(appServer *AppServer) *gin.Engine {
 	router.Use(errorHandlingMiddleware())
 	router.Use(corsMiddleware())
 
-	// 健康检查
+	// 健康检查与飞书 OAuth 回调（由飞书浏览器重定向触发，不走 Bearer Token）
 	router.GET("/health", healthHandler)
+	router.GET("/api/v1/feishu/oauth/callback", appServer.feishuOAuthCallbackHandler)
 
 	// MCP 端点 - 使用官方 SDK 的 Streamable HTTP Handler
 	mcpHandler := mcp.NewStreamableHTTPHandler(
@@ -39,16 +40,21 @@ func setupRoutes(appServer *AppServer) *gin.Engine {
 	// 使用标准库中间件拒绝跨站 MCP 请求。
 	mcpHTTPHandler := http.NewCrossOriginProtection().Handler(mcpHandler)
 	protected := router.Group("")
-	protected.Use(authMiddleware(appServer.authToken))
+	protected.Use(authMiddleware(appServer.authToken), appServer.trackRequests)
 
 	protected.Any("/mcp", gin.WrapH(mcpHTTPHandler))
 	protected.Any("/mcp/*path", gin.WrapH(mcpHTTPHandler))
 
 	// API 路由组
 	api := protected.Group("/api/v1")
+	api.Use(crossOriginMiddleware(appServer.authToken))
 	{
+		api.GET("/update", appServer.getUpdateHandler)
+		api.POST("/update", appServer.applyUpdateHandler)
+		api.POST("/update/check", appServer.checkUpdateHandler)
 		api.GET("/login/status", appServer.checkLoginStatusHandler)
 		api.GET("/login/qrcode", appServer.getLoginQrcodeHandler)
+		api.GET("/login/session", appServer.getLoginSessionHandler)
 		api.DELETE("/login/cookies", appServer.deleteCookiesHandler)
 		api.POST("/publish", appServer.publishHandler)
 		api.POST("/publish_video", appServer.publishVideoHandler)
@@ -67,7 +73,33 @@ func setupRoutes(appServer *AppServer) *gin.Engine {
 		api.POST("/notifications/list", appServer.listNotificationsHandler)
 		api.POST("/notifications/reply", appServer.replyNotificationHandler)
 		api.POST("/notifications/like", appServer.likeNotificationHandler)
+		api.GET("/creator/stats", appServer.getCreatorStatsHandler)
+		api.GET("/creator/note-stats", appServer.getNoteStatsHandler)
+		api.POST("/export/tasks", appServer.createExportTaskHandler)
+		api.GET("/export/tasks", appServer.listExportTasksHandler)
+		api.GET("/export/tasks/:id", appServer.getExportTaskHandler)
+		api.GET("/export/tasks/:id/download", appServer.downloadExportTaskHandler)
+		api.GET("/export/tasks/:id/assets/:file", appServer.getExportAssetHandler)
+		api.POST("/export/tasks/:id/sync-feishu", appServer.syncExportTaskToFeishuHandler)
+		api.GET("/customers", appServer.listCustomersHandler)
+		api.GET("/customers/:id", appServer.getCustomerHandler)
+		api.POST("/customers/:id", appServer.updateCustomerHandler)
+		api.POST("/customers/:id/merge", appServer.mergeCustomerHandler)
+		api.DELETE("/customers/:id", appServer.deleteCustomerHandler)
+		api.POST("/customers/:id/tracking", appServer.updateCustomerTrackingHandler)
+		api.POST("/notes/:feed_id/tracking", appServer.updateNoteTrackingHandler)
+		api.POST("/tracking/settings", appServer.updateSettingsHandler)
+		api.GET("/refresh", appServer.getRefreshHandler)
+		api.POST("/refresh/:action", appServer.controlRefreshHandler)
+		api.GET("/reports/weekly", appServer.weeklyReportHandler)
+		api.GET("/reports/weekly/download", appServer.downloadWeeklyReportHandler)
+		api.GET("/feishu/config", appServer.getFeishuConfigHandler)
+		api.POST("/feishu/config", appServer.updateFeishuConfigHandler)
+		api.GET("/feishu/oauth/url", appServer.getFeishuOAuthURLHandler)
+		api.DELETE("/feishu/auth", appServer.deleteFeishuAuthHandler)
 	}
+
+	registerWebStaticRoutes(router)
 
 	return router
 }

@@ -925,7 +925,7 @@ func checkPageAccessible(page *rod.Page) error {
 	for _, kw := range keywords {
 		if strings.Contains(text, kw) {
 			logrus.Warnf("笔记不可访问: %s", kw)
-			return fmt.Errorf("笔记不可访问: %s", kw)
+			return fmt.Errorf("%w: %s", errors.ErrNoteUnavailable, kw)
 		}
 	}
 

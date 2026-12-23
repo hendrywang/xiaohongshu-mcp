@@ -33,6 +33,35 @@ func authMiddleware(token string) gin.HandlerFunc {
 	}
 }
 
+// crossOriginMiddleware 未启用鉴权时拒绝跨站调用，避免任意网页读写本机服务。
+// 启用鉴权后由 Token 把关，保留跨域调用能力。
+func crossOriginMiddleware(token string) gin.HandlerFunc {
+	protection := http.NewCrossOriginProtection()
+
+	return func(c *gin.Context) {
+		if token == "" {
+			// 标准库放行 GET，但本服务的 GET 会返回账号与采集数据，因此统一按写请求检查。
+			request := c.Request.Clone(c.Request.Context())
+			request.Method = http.MethodPost
+			if err := protection.Check(request); err != nil {
+				respondError(c, http.StatusForbidden, "CROSS_ORIGIN_FORBIDDEN", "拒绝跨站请求", nil)
+				c.Abort()
+				return
+			}
+		}
+		c.Next()
+	}
+}
+
+// trackRequests 统计正在处理的请求，更新相关接口除外，避免更新等待自己的状态查询。
+func (s *AppServer) trackRequests(c *gin.Context) {
+	if c.FullPath() != updatePath {
+		s.activeRequests.Add(1)
+		defer s.activeRequests.Add(-1)
+	}
+	c.Next()
+}
+
 // corsMiddleware CORS 中间件
 func corsMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {

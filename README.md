@@ -467,6 +467,22 @@ XHS_PROXY=http://proxy:port go run .
 
 支持 HTTP/HTTPS/SOCKS5 代理，日志中会自动隐藏代理的认证信息。
 
+**浏览器选择**：
+
+macOS 与 Windows 默认使用本机安装的 Google Chrome（独立临时配置），没有则使用内置浏览器；Linux 始终使用内置浏览器。可用环境变量 `XHS_BROWSER` 指定：`system` 只用本机 Chrome，`bundled` 只用内置浏览器。固定指纹（`XHS_FP_SEED`）只对内置浏览器生效。
+
+**免安装包**：
+
+在 macOS 上运行 `scripts/package.sh [版本号]`，会在 `bin/release/` 生成 macOS 与 Windows x64 压缩包，内含 Web 界面和内置浏览器。解压后双击 `start.command` 或 `start.bat` 即可使用，详见包内 `README.txt`。
+
+**发布更新**：
+
+免安装包启动后会检查 [GitCode 发布仓库](https://gitcode.com/gcw_HR1gBBWY/xhs-studio-release)，在「账号与设置 → 版本更新」中检查并确认即可更新，启动失败会自动退回旧版本。
+
+- 发版运行 `scripts/release.sh vX.Y.Z "更新说明"`，版本号必须高于已发布版本。GitCode 访问令牌保存在 `.secret/gitcode_token`，该文件夹不会提交。
+- 更新清单使用 `.secret/update_signing_key` 签名。请离线备份该私钥，切勿提交或分享。丢失后，已安装的用户将无法再接收更新，只能手动更换安装包。
+- 自动更新不替换启动脚本和内置浏览器。修改这两部分时，需要让用户重新下载完整安装包。
+
 **访问鉴权（可选）**：
 
 默认关闭鉴权。生产环境建议使用 `AUTH_TOKEN` 环境变量配置；非空的启动参数优先于环境变量，留空则读取 `AUTH_TOKEN`。
